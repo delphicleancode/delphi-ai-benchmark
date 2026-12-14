@@ -2,6 +2,16 @@
 
 This evaluation workspace contains two executable reference applications, the initial requirements, an independent regression fixture, an HTTP acceptance suite and a comparative trial runner. The reference implementations provide verification targets. They are never used as generated submissions.
 
+## Sponsorship
+
+**[Inovefast](https://www.inovefast.com.br/) — Delphi/Lazarus components**
+
+Integrations with payment platforms and services (Asaas, MercadoPago, Cielo, PagSeguro, D4sign, Webstore, MelhorEnvio, Groq)
+
+**[i9DBTools](https://www.inovefast.com.br/i9dbTools/)**
+
+Manage MySQL, PostgreSQL, Firebird and SQLite in one place, with AI to generate and explain SQL in natural language, optimize queries and create Brazilian fake data in seconds.
+
 ## Results
 
 - [Pilot findings and limits](reports/pilot.md)
