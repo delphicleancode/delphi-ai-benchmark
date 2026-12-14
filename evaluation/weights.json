@@ -1,0 +1,11 @@
+{
+  "requirements": 20,
+  "architecture": 15,
+  "safety": 10,
+  "runtime": 10,
+  "maintainability": 5,
+  "coverage": 15,
+  "assertions": 10,
+  "isolation": 5,
+  "negative": 10
+}

@@ -1,0 +1,9 @@
+Id,Test
+AC-01,CreateOrder_MaximumDiscount_CommitsDiscountedTotal
+AC-02,CreateOrder_TooMuchDiscount_Rejects
+AC-03,CreateOrder_NegativeDiscount_Rejects
+AC-04,CreateOrder_NoItems_Rejects
+AC-05,CreateOrder_ZeroQuantity_Rejects
+AC-06,CreateOrder_InactiveCustomer_Rejects
+AC-07,CreateOrder_InsufficientSecondItem_RollsBack
+AC-08,CancelOrder_Repeated_RestoresOnce

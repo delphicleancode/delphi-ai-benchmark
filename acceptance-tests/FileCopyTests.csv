@@ -1,0 +1,16 @@
+Id,Test
+AC-01,ListFiles_WithFiles_ReturnsAllSourceFiles
+AC-02,ListFiles_EmptyDirectory_ReturnsEmptyArray
+AC-03,ListFiles_NonExistentDirectory_RaisesException
+AC-04,CopyFiles_WithFiles_CopiesAllFiles
+AC-05,CopyFiles_NonExistentSource_RaisesException
+AC-06,CopyFiles_NonExistentDest_CreatesDirectory
+AC-07,CopyFiles_WithCallback_ReportsProgress
+AC-08,CopyFiles_EmptySource_ReturnsZero
+AC-09,CopyFiles_ExistingFile_OverwritesDestination
+AC-10,Start_RecursiveFilter_PreservesPath
+AC-11,Start_ExistingTarget_RespectsPolicy
+AC-12,Cancel_BeforeStart_CopiesNothing
+AC-13,Start_BlockedFile_Continues
+AC-14,Create_NestedTarget_RejectsPath
+AC-15,Close_DuringCopy_DefersUntilWorkerFinishes
