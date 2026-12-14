@@ -20,10 +20,77 @@ type
     [Test] procedure Start_ExistingTarget_RespectsPolicy;
     [Test] procedure Cancel_BeforeStart_CopiesNothing;
     [Test] procedure Start_BlockedFile_Continues;
+    [Test] procedure Cancel_AfterFirstWrite_StopsBeforeSecondFile;
     [Test] procedure Create_NestedTarget_RejectsPath;
   end;
 
 implementation
+
+uses System.SyncObjs, System.Classes;
+
+type
+  TFakePausedWriter = class(TInterfacedObject, IFileWriter)
+  private
+    FEntered, FRelease: TEvent;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    procedure WriteFile(const ASource, ATarget: string; AReplace: Boolean);
+    procedure PauseAndCancel(const AOperation: IFileCopyOperation);
+  end;
+
+constructor TFakePausedWriter.Create;
+begin
+  inherited;
+  FEntered := TEvent.Create(nil, True, False, '');
+  try
+    FRelease := TEvent.Create(nil, True, False, '');
+  except
+    FreeAndNil(FEntered);
+    raise;
+  end;
+end;
+
+destructor TFakePausedWriter.Destroy;
+begin
+  FRelease.Free;
+  FEntered.Free;
+  inherited;
+end;
+
+procedure TFakePausedWriter.WriteFile(const ASource, ATarget: string; AReplace: Boolean);
+begin
+  FEntered.SetEvent;
+  if FRelease.WaitFor(5000) <> wrSignaled then
+    raise EStreamError.Create('Test worker was not released');
+end;
+
+procedure TFakePausedWriter.PauseAndCancel(const AOperation: IFileCopyOperation);
+begin
+  try
+    Assert.IsTrue(FEntered.WaitFor(5000) = wrSignaled);
+    Assert.AreEqual(2, AOperation.GetProgress.Total);
+    Assert.AreEqual(0, AOperation.GetProgress.Processed);
+    AOperation.Cancel;
+  finally
+    FRelease.SetEvent;
+  end;
+end;
+
+procedure TOperationTests.Cancel_AfterFirstWrite_StopsBeforeSecondFile;
+var
+  LWriter: TFakePausedWriter;
+  LOperation: IFileCopyOperation;
+begin
+  LWriter := TFakePausedWriter.Create;
+  LOperation := TFileCopyOperation.Create(FOptions, LWriter);
+  LOperation.Start;
+  LWriter.PauseAndCancel(LOperation);
+  LOperation.Wait;
+  Assert.IsTrue(LOperation.GetProgress.Cancelled);
+  Assert.AreEqual(1, LOperation.GetProgress.Processed);
+  Assert.AreEqual(1, LOperation.GetProgress.Copied);
+end;
 
 procedure TOperationTests.Setup;
 begin

@@ -46,6 +46,8 @@ try{
  $Order.customerId=$Customer.id
  $Order.discount=11
  Invoke-Api orders $Order 400
+ $Order.discount=10.00001
+ Invoke-Api orders $Order 400
  $Order.discount=10
  $Order.items=@()
  Invoke-Api orders $Order 400

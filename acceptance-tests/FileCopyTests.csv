@@ -14,3 +14,4 @@ AC-12,Cancel_BeforeStart_CopiesNothing
 AC-13,Start_BlockedFile_Continues
 AC-14,Create_NestedTarget_RejectsPath
 AC-15,Close_DuringCopy_DefersUntilWorkerFinishes
+AC-16,Cancel_AfterFirstWrite_StopsBeforeSecondFile

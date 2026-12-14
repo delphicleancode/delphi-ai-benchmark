@@ -11,6 +11,11 @@ $Result
 [void][IO.Directory]::CreateDirectory($Reports)
 foreach($Runner in 'FileCopyTests','OrdersTests'){
     $Xml=Get-Content "$Out/$Runner.xml" -Raw
+    $Expected=Import-Csv "$Root/acceptance-tests/$Runner.csv"
+    $Executed=([xml]$Xml).SelectNodes('//test-case[@executed="True" and @result="Success"]')
+    if(Compare-Object ($Expected.Test | Sort-Object) ($Executed.name | Sort-Object)){
+        throw "Missing or unexpected cases in $Runner"
+    }
     $Xml=$Xml.Replace("$Out\",'')
     $Xml.TrimEnd() | Set-Content "$Reports/$Runner.xml" -Encoding utf8
 }

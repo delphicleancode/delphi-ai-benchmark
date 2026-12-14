@@ -1,0 +1,20 @@
+{
+  "buildExitCode": null,
+  "runnerExitCode": null,
+  "acceptancePassed": null,
+  "evidence": "",
+  "compilationAttempts": 0,
+  "humanInterventions": 0,
+  "cost": null,
+  "points": {
+    "requirements": null,
+    "architecture": null,
+    "safety": null,
+    "runtime": null,
+    "maintainability": null,
+    "coverage": null,
+    "assertions": null,
+    "isolation": null,
+    "negative": null
+  }
+}

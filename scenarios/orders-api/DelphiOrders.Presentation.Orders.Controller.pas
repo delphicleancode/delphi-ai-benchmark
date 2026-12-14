@@ -45,7 +45,9 @@ var
 begin
   LValue := ABody.GetValue(AKey);
   if not (LValue is TJSONNumber) or not TryStrToCurr(LValue.Value, Result, TFormatSettings.Invariant)
-    or (Result < 0) then raise EOrderRejected.Create('Invalid ' + AKey);
+    or (Result < 0) or (Pos('E', UpperCase(LValue.Value)) <> 0)
+    or ((Pos('.', LValue.Value) > 0) and (LValue.Value.Length - Pos('.', LValue.Value) > 4)) then
+    raise EOrderRejected.Create('Expected a nonnegative decimal with up to four places for ' + AKey);
 end;
 
 class function TOrderController.ReadOrder(ABody: TJSONObject): TOrder;

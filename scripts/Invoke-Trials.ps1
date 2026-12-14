@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Model='default',
       [ValidateRange(1,7200)][int]$Seconds=240,[ValidateRange(1,3)][int]$Workers=3,
-      [string]$Kits=(Split-Path (Split-Path $PSScriptRoot)),[switch]$Run)
+      [string]$Kits=(Split-Path (Split-Path $PSScriptRoot)),[switch]$Run,[switch]$PrepareOnly)
 $ErrorActionPreference='Stop'
 $Root=Split-Path $PSScriptRoot
 $Batch=Join-Path $Root ('.runs/'+[guid]::NewGuid().ToString('N'))
@@ -13,8 +13,9 @@ $Matrix=foreach($Round in 1..3){
   }
  }
 }
-if(!$Run){return $Matrix}
-if(!(Get-Command codex.exe -ErrorAction SilentlyContinue)){throw 'Install Codex CLI before running generation trials'}
+if($Run -and $PrepareOnly){throw 'Select either Run or PrepareOnly'}
+if(!$Run -and !$PrepareOnly){return $Matrix}
+if($Run -and !(Get-Command codex.exe -ErrorAction SilentlyContinue)){throw 'Install Codex CLI before running generation trials'}
 New-Item -ItemType Directory -Path $Batch | Out-Null
 $Snapshot=Join-Path $Batch 'inputs'
 [void][IO.Directory]::CreateDirectory($Snapshot)
@@ -28,30 +29,38 @@ foreach($KitName in ($Matrix.Kit | Sort-Object -Unique)){
   if(Test-Path "$From/$Item"){Copy-Item "$From/$Item" "$Snapshot/$KitName" -Recurse}
  }
 }
-& codex.exe --version | Set-Content "$Batch/cli-version.txt"
-$Matrix | ConvertTo-Json | Set-Content "$Batch/matrix.json"
+if($Run){& codex.exe --version | Set-Content "$Batch/cli-version.txt"}
 Write-Output $Batch
-$Matrix | ForEach-Object -ThrottleLimit $Workers -Parallel {
- $ErrorActionPreference='Stop'
- $Trial=$_
- $Dir=Join-Path $using:Batch $Trial.Name
+foreach($Trial in $Matrix){
+ $Dir=Join-Path $Batch $Trial.Name
  $Work="$Dir/work"
  New-Item -ItemType Directory -Path $Work | Out-Null
- $Root=$using:Snapshot
- if($Trial.Scenario -eq 'file-copy'){Copy-Item "$Root/requirements/starter/*" $Work}
- $Request=Get-Content "$Root/requirements/$($Trial.Scenario).md" -Raw
+ if($Trial.Scenario -eq 'file-copy'){Copy-Item "$Snapshot/requirements/starter/*" $Work}
+ $Request=Get-Content "$Snapshot/requirements/$($Trial.Scenario).md" -Raw
  if($Trial.Kit -ne 'baseline'){
-  $Kit=Join-Path $Root $Trial.Kit
+  $Kit=Join-Path $Snapshot $Trial.Kit
   foreach($Item in 'AGENTS.md','.agents','.specify','.specs','templates','openspec','agents','skills'){
    if(Test-Path "$Kit/$Item"){Copy-Item "$Kit/$Item" $Work -Recurse}
   }
   $Request="Apply these local instructions to the request. $(Get-Content "$Kit/AGENTS.md" -Raw) Request follows. "+$Request
  }
  if($Trial.Scenario -eq 'file-copy'){
-  foreach($File in Get-ChildItem "$Root/requirements/starter" -File | Sort-Object Name){$Request+="`n@@ $($File.Name)`n"+(Get-Content $File.FullName -Raw)}
+  foreach($File in Get-ChildItem "$Snapshot/requirements/starter" -File | Sort-Object Name){$Request+="`n@@ $($File.Name)`n"+(Get-Content $File.FullName -Raw)}
  }
  $Request+="`nSingle-turn source generation. Use English. No tools or file writes. The evaluator will compile and test after submission. Output ONLY complete new or changed files. Start each file with @@ filename.ext on its own line. Use flat ASCII names with extensions pas, dpr, dfm, sql or md. No fences. Include evidence.md with a brief plan and the cases to verify. Never claim tests ran."
  $Request | Set-Content "$Dir/request.txt"
+ $Trial | Add-Member -NotePropertyName RequestHash -NotePropertyValue (Get-FileHash "$Dir/request.txt").Hash
+}
+foreach($Pair in $Matrix | Group-Object Scenario,Kit){
+ if(@($Pair.Group.RequestHash | Sort-Object -Unique).Count -ne 1){throw "Inconsistent requests for $($Pair.Name)"}
+}
+$Matrix | ConvertTo-Json | Set-Content "$Batch/matrix.json"
+if($PrepareOnly){return}
+$Matrix | ForEach-Object -ThrottleLimit $Workers -Parallel {
+ $ErrorActionPreference='Stop'
+ $Trial=$_
+ $Dir=Join-Path $using:Batch $Trial.Name
+ $Work="$Dir/work"
  $Start=[datetime]::UtcNow
  $ModelArgs=if($Trial.Model -ne "default"){@("-m",$Trial.Model)}else{@()}
  $Process=Start-Process -FilePath (Get-Command codex.exe).Source -WorkingDirectory $Work -WindowStyle Hidden -PassThru -ArgumentList (@('exec')+@($ModelArgs)+@('--ignore-user-config','--skip-git-repo-check','--ephemeral','-s','read-only','-o','../answer.txt','--json','-')) -RedirectStandardInput "$Dir/request.txt" -RedirectStandardOutput "$Dir/events.jsonl" -RedirectStandardError "$Dir/diagnostic.txt"

@@ -17,6 +17,12 @@ type
     Finished, Cancelled: Boolean;
   end;
 
+  /// <summary>Copy a single selected file on the worker thread.</summary>
+  IFileWriter = interface
+    /// <summary>Write a file or raise a typed I/O error.</summary>
+    procedure WriteFile(const ASource, ATarget: string; AReplace: Boolean);
+  end;
+
   /// <summary>One asynchronous operation with a synchronized progress snapshot.</summary>
   IFileCopyOperation = interface
     /// <summary>Schedule the copy once.</summary>
@@ -34,6 +40,7 @@ type
     FOptions: TCopyOptions;
     FState: TCopyProgress;
     FTask: ITask;
+    FWriter: IFileWriter;
     FStop: Integer;
     procedure Execute;
     procedure CopyOne(const AFile: string);
@@ -42,7 +49,7 @@ type
     function ListFiles: TStringDynArray;
   public
     /// <summary>Capture options before scheduling any work.</summary>
-    constructor Create(const AOptions: TCopyOptions);
+    constructor Create(const AOptions: TCopyOptions; const AWriter: IFileWriter = nil);
     destructor Destroy; override;
     procedure Start;
     procedure Cancel;
@@ -55,9 +62,23 @@ implementation
 uses
   System.IOUtils, System.StrUtils;
 
-constructor TFileCopyOperation.Create(const AOptions: TCopyOptions);
+type
+  TDiskWriter = class(TInterfacedObject, IFileWriter)
+  public
+    procedure WriteFile(const ASource, ATarget: string; AReplace: Boolean);
+  end;
+
+procedure TDiskWriter.WriteFile(const ASource, ATarget: string; AReplace: Boolean);
+begin
+  TDirectory.CreateDirectory(ExtractFileDir(ATarget));
+  TFile.Copy(ASource, ATarget, AReplace);
+end;
+
+constructor TFileCopyOperation.Create(const AOptions: TCopyOptions; const AWriter: IFileWriter);
 begin
   inherited Create;
+  FWriter := AWriter;
+  if not Assigned(FWriter) then FWriter := TDiskWriter.Create;
   FOptions := AOptions;
   if AOptions.Source.Trim.IsEmpty or AOptions.Destination.Trim.IsEmpty then
     raise EArgumentException.Create('Choose both folders.');
@@ -72,7 +93,7 @@ end;
 destructor TFileCopyOperation.Destroy;
 begin
   Cancel;
-  Wait;
+  if Assigned(FTask) and not GetProgress.Finished then Wait;
   inherited;
 end;
 
@@ -90,8 +111,7 @@ end;
 
 procedure TFileCopyOperation.Wait;
 begin
-  if Assigned(FTask) then
-    FTask.Wait;
+  if Assigned(FTask) then FTask.Wait;
 end;
 
 function TFileCopyOperation.GetProgress: TCopyProgress;
@@ -137,10 +157,7 @@ begin
   LTarget := FOptions.Destination + AFile.Substring(FOptions.Source.Length);
   LSkip := not FOptions.ReplaceExisting and TFile.Exists(LTarget);
   if not LSkip then
-  begin
-    TDirectory.CreateDirectory(ExtractFileDir(LTarget));
-    TFile.Copy(AFile, LTarget, FOptions.ReplaceExisting);
-  end;
+    FWriter.WriteFile(AFile, LTarget, FOptions.ReplaceExisting);
   TMonitor.Enter(Self);
   try
     if LSkip then Inc(FState.Skipped) else Inc(FState.Copied);

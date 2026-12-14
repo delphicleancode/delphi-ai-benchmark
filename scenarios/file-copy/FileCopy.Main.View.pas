@@ -53,6 +53,7 @@ type
     FClosing: Boolean;
     FCopierService: IFileCopierService;
     procedure BeginCopy;
+    procedure FinishCopy(const AState: TCopyProgress);
     procedure LoadFileList;
     procedure SetStatus(const AMessage: string);
     function SelectFolder(const ATitle: string): string;
@@ -169,11 +170,16 @@ begin
   SetStatus(Format('%d/%d processed, %d copied, %d skipped',
     [LState.Processed, LState.Total, LState.Copied, LState.Skipped]));
   if not LState.Finished then Exit;
+  FinishCopy(LState);
+end;
+
+procedure TfrmMain.FinishCopy(const AState: TCopyProgress);
+begin
   tmrProgress.Enabled := False;
   pnlTop.Enabled := True;
   btnCopy.Caption := 'Copy Files';
-  if LState.Cancelled then SetStatus('Cancelled');
-  if LState.Errors <> '' then lbxFiles.Items.Text := LState.Errors;
+  if AState.Cancelled then SetStatus('Cancelled');
+  if AState.Errors <> '' then lbxFiles.Items.Text := AState.Errors;
   try
     FOperation.Wait;
   finally
